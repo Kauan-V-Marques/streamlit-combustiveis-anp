@@ -49,7 +49,7 @@ class FakeResponse:
 
     def raise_for_status(self):
         if self.status_code >= 400:
-            raise requests.HTTPError(f"HTTP {self.status_code}")
+            raise requests.HTTPError(f"HTTP {self.status_code}", response=self)
 
     def iter_content(self, chunk_size):
         yield self.content
@@ -77,9 +77,20 @@ def test_download_retries_then_succeeds(tmp_path, monkeypatch):
 
 def test_download_gives_up(tmp_path, monkeypatch):
     monkeypatch.setattr(download.time, "sleep", lambda s: None)
-    session = FakeSession([FakeResponse(b"", 404)] * 2)
+    session = FakeSession([FakeResponse(b"", 503)] * 2)
     with pytest.raises(requests.HTTPError):
         download.download_file("https://example.org/x.csv", tmp_path, session=session, retries=2)
+    assert session.calls == 2
+
+
+@pytest.mark.parametrize(("status", "calls"), [(404, 1), (403, 1), (429, 3), (503, 3)])
+def test_only_temporary_http_errors_are_retried(tmp_path, monkeypatch, status, calls):
+    monkeypatch.setattr(download.time, "sleep", lambda s: None)
+    session = FakeSession([FakeResponse(b"", status)] * 3)
+    with pytest.raises(requests.HTTPError):
+        download.download_file("https://example.org/x.csv", tmp_path, session=session)
+    assert session.calls == calls
+    assert list(tmp_path.iterdir()) == []
 
 
 def test_cli_ingest_sample(tmp_path, capsys):

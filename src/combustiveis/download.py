@@ -33,6 +33,14 @@ def build_urls(years: list[int], kinds: tuple[str, ...] = ("ca",), template: str
     ]
 
 
+def _is_permanent(exc: requests.RequestException) -> bool:
+    """4xx answers (e.g. a semester not published yet) will not change by asking again."""
+    if exc.response is None:
+        return False
+    status = exc.response.status_code
+    return 400 <= status < 500 and status not in {408, 429}
+
+
 def download_file(
     url: str,
     dest_dir: Path,
@@ -41,7 +49,10 @@ def download_file(
     retries: int = 3,
     session: requests.Session | None = None,
 ) -> Path:
-    """Download ``url`` into ``dest_dir`` (skipped if the file already exists)."""
+    """Download ``url`` into ``dest_dir`` (skipped if the file already exists).
+
+    Network errors, HTTP 5xx, 408 and 429 are retried; other 4xx answers fail right away.
+    """
     dest_dir.mkdir(parents=True, exist_ok=True)
     target = dest_dir / url.rstrip("/").rsplit("/", 1)[-1]
     if target.exists() and not force:
@@ -60,7 +71,7 @@ def download_file(
             log.info("downloaded %s", target.name)
             return target
         except requests.RequestException as exc:
-            if attempt == retries:
+            if attempt == retries or _is_permanent(exc):
                 raise
             wait = 2**attempt
             log.warning("attempt %d failed for %s (%s); retrying in %ds", attempt, url, exc, wait)
