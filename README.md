@@ -33,7 +33,7 @@ Answer the questions a pricing or market analyst asks about fuel retail in Brazi
 | SQL / analytics | `transforms.py`: parameterized DuckDB queries: CTEs, aggregations, quantiles, coefficient of variation |
 | Data engineering | download with retries → raw → Parquet (zstd) → DuckDB views; idempotent re-ingestion |
 | Dashboards / data visualization | Streamlit + Plotly: KPIs, trends, tile map, rankings, spread analysis, CSV export |
-| Software quality | 41 pytest tests (parsing, transforms, storage, downloader, Streamlit `AppTest`), ruff, GitHub Actions |
+| Software quality | 46 pytest tests (parsing, transforms, storage, downloader, Streamlit `AppTest`), ruff, GitHub Actions |
 
 ## Architecture
 
@@ -70,7 +70,9 @@ streamlit run streamlit_app.py
 ```
 
 If no Parquet file exists when the app starts, it ingests the synthetic sample automatically
-and shows a "Synthetic sample data" banner, so it never starts empty.
+and shows a "Synthetic sample data" banner, so it never starts empty. Once a real file is
+ingested, the sample is left out of every query, so generated and official prices never mix
+(restart the app after ingesting to pick up the new files).
 
 The downloader uses the URL pattern `.../arquivos/shpc/dsas/{kind}/{kind}-{year}-{semester:02d}.csv`.
 If ANP reorganizes the portal, pass the new pattern with `--template` or explicit links with `--url`.

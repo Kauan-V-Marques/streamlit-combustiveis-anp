@@ -47,6 +47,19 @@ def is_sample_only(parquet_dir: Path = PARQUET_DIR) -> bool:
     return bool(files) and all(f.name.startswith(SAMPLE_PREFIX) for f in files)
 
 
+def active_files(parquet_dir: Path = PARQUET_DIR) -> list[Path]:
+    """Files the ``precos`` view reads: the synthetic sample is left out once real files exist.
+
+    The app ingests the sample on its first run, so without this rule a later ``download``
+    would silently average generated prices together with the official survey.
+    """
+    files = parquet_files(parquet_dir)
+    real = [f for f in files if not f.name.startswith(SAMPLE_PREFIX)]
+    if real and len(real) < len(files):
+        log.info("real data found: ignoring the synthetic sample")
+    return real or files
+
+
 VIEW_SQL = """
 CREATE OR REPLACE VIEW precos AS
 SELECT
@@ -61,8 +74,8 @@ FROM read_parquet({files}, union_by_name = true)
 
 
 def connect(parquet_dir: Path = PARQUET_DIR, database: str | Path = ":memory:") -> duckdb.DuckDBPyConnection:
-    """DuckDB connection with a ``precos`` view over every Parquet file."""
-    files = parquet_files(parquet_dir)
+    """DuckDB connection with a ``precos`` view over the active Parquet files."""
+    files = active_files(parquet_dir)
     if not files:
         raise FileNotFoundError(f"no Parquet files in {parquet_dir}; run the ingestion first")
     con = duckdb.connect(str(database))

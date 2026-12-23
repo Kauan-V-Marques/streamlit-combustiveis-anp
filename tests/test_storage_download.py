@@ -24,6 +24,19 @@ def test_ingest_to_parquet_and_query(tmp_path):
         assert c.execute("SELECT count(*) FROM precos_semanais").fetchone()[0] > 0
 
 
+def test_sample_is_ignored_once_real_data_exists(tmp_path, raw_lines):
+    parquet_dir = tmp_path / "parquet"
+    storage.ingest_file(sample.SAMPLE_FILE, parquet_dir)
+    real = tmp_path / "ca-2024-01.csv"
+    real.write_bytes("\n".join(raw_lines).encode("cp1252"))
+    _, real_rows, _ = storage.ingest_file(real, parquet_dir)
+
+    assert not storage.is_sample_only(parquet_dir)
+    assert [f.name for f in storage.active_files(parquet_dir)] == ["ca-2024-01.parquet"]
+    with storage.connect(parquet_dir) as con:
+        assert con.execute("SELECT count(*) FROM precos").fetchone()[0] == real_rows
+
+
 def test_connect_without_data_raises(tmp_path):
     with pytest.raises(FileNotFoundError):
         storage.connect(tmp_path)
