@@ -1,0 +1,7 @@
+# Used by Streamlit Community Cloud (the app adds src/ to sys.path itself)
+streamlit>=1.50,<2
+duckdb>=1.1,<3
+pandas>=2.2,<4
+pyarrow>=17
+plotly>=5.24,<8
+requests>=2.32,<3
